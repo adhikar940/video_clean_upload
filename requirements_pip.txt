@@ -1,11 +1,11 @@
-whisper>=20230314
-pydub>=0.25.1
-googletrans==4.0.0-rc1
-TTS>=0.14.0
-pyttsx3>=2.90
-ffmpeg-python>=0.4.4
-numpy>=1.23.0
-setuptools>=65.0.0
+# whisper>=1.1.10
+# pydub>=0.25.1
+# googletrans==4.0.0-rc1
+# TTS>=0.14.0
+# pyttsx3>=2.90
+# ffmpeg-python>=0.4.4
+# numpy>=1.23.0
+# setuptools>=65.0.0
 
-# Use this file for pip installation (may require system dependencies like ffmpeg binary, libsndfile, and
-# build tools). Coqui TTS and whisper can be large and may require additional system setup / GPU.
+# # Use this file for pip installation (may require system dependencies like ffmpeg binary, libsndfile, and
+# # build tools). Coqui TTS and whisper can be large and may require additional system setup / GPU.
