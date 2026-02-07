@@ -1,5 +1,7 @@
 # Video Pipeline Utilities
 
+compatability - 3.13
+
 Click an item in the table of contents to open the corresponding file under the `readme/` folder.
 
 ## Table of Contents
