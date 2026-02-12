@@ -1,0 +1,9 @@
+pyannote.audio   ### for diarization
+pydub           ### for audio processing
+openai-whisper 
+faster-whisper
+pyaudioop
+audioop-lts
+transformers 
+sentencepiece 
+torch
