@@ -7,3 +7,11 @@ audioop-lts
 transformers 
 sentencepiece 
 torch
+
+
+# For CUDA (NVIDIA GPUs) - Install PyTorch with CUDA
+torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+# Then install Coqui TTS
+coqui-tts
+
+opencv-python   ### for video processing 
