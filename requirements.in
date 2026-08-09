@@ -2,16 +2,18 @@ pyannote.audio   ### for diarization
 pydub           ### for audio processing
 openai-whisper 
 faster-whisper
-pyaudioop
-audioop-lts
 transformers 
 sentencepiece 
 torch
 
 
 # For CUDA (NVIDIA GPUs) - Install PyTorch with CUDA
-torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+# torch torchaudio  # Install separately with: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
 # Then install Coqui TTS
 coqui-tts
 
-opencv-python   ### for video processing 
+opencv-python   ### for video processing
+rapidocr_onnxruntime ### for OCR text extraction (compatible with Python 3.13+/3.14+)
+# paddlepaddle     ### for OCR - Known compatibility issue with Python 3.13+. Try Python 3.12 or downgrade to an older version
+# paddleocr        ### for OCR text extraction - Known compatibility issue with Python 3.13+. Try Python 3.12 or downgrade to an older version
+langdetect       ### for language detection 

@@ -1,12 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "video_clean_upload"
 version = "0.1.0"
-description = "A project for video upload, translation, and text-to-voice utilities."
+description = "A project for video processing"
 authors = [
     { name = "mohan"}
 ]
-
-requires-python = ">=3.13"
+readme = "Readme.md"
+requires-python = ">=3.14"
 
 [tool.setuptools]
 packages = ["utils"]
+
+[tool.setuptools.package-data]
+"*" = ["Readme.md", "CHANGELOG.md"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["RELEASE_PLAN.md", "ROADMAP.md"]
