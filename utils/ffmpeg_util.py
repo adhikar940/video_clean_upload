@@ -260,11 +260,11 @@ python ffmpeg_utils.py merge \\
 if __name__ == "__main__":
     #main()
     segments = [
-    ("02:05:00", "02:25:00")
+    ("01:29:45", "01:35:41")
     ]
 
     outputs = cut_media(
-        input_file="/home/mohan/obsrecordings/2026-03-24 09-59-03.mp4",
+        input_file="/home/mohan/2026-08-12 09-33-54.mkv",
         segments=segments,
         output_dir="clips",
         prefix=None,   # or omit

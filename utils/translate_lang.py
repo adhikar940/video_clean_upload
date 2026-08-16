@@ -1,6 +1,18 @@
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-import torch
 import os
+import re
+
+
+def is_english_text(text: str) -> bool:
+    """Check if text is English (contains Latin letters, is ASCII, and has no non-Latin/Devanagari scripts)."""
+    if not text or not str(text).strip():
+        return False
+    text = str(text).strip()
+    # If contains Devanagari (\u0900-\u097F) or is not ASCII, it is not English
+    if re.search(r'[\u0900-\u097F]', text) or not text.isascii():
+        return False
+    # Must contain at least one English letter
+    return bool(re.search(r'[a-zA-Z]', text))
+
 
 #     # Different model sizes - choose based on your needs
 
@@ -38,14 +50,23 @@ INDIAN_LANGUAGES = {
 
 class OfflineTranslator:
     def __init__(self, model_dir=MODEL_DIR):
+        try:
+            import torch
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        except ImportError:
+            self.device = "cpu"
         self.model_dir = model_dir
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.tokenizer = None
         self.model = None
         self._initialize()
     
     def _initialize(self):
         """Initialize model"""
+        try:
+            from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+        except ImportError as e:
+            raise RuntimeError("transformers is required for OfflineTranslator. Install with pip install transformers torch") from e
+
         if os.path.exists(self.model_dir) and os.path.exists(f"{self.model_dir}/config.json"):
             print("📂 Loading model from local directory (OFFLINE mode)...")
             self.tokenizer = AutoTokenizer.from_pretrained(
@@ -261,26 +282,26 @@ if __name__ == "__main__":
     # })
     
     # Example 2: English to multiple languages
-    english_text = "Born into a wealthy family in Pretoria, South Africa, Musk emigrated in 1989 to Canada; he has Canadian citizenship since his mother was born there. He received bachelor's degrees in 1997 from the University of Pennsylvania before moving to California to pursue business ventures. In 1995, Musk co-founded the software company Zip2. Following its sale in 1999, he co-founded X.com, an online payment company that later merged to form PayPal, which was acquired by eBay in 2002. Musk also became an American citizen in 2002."
-    for lang in ["Tamil", "Bengali", "Telugu", "Gujarati", "Kannada", "Malayalam"]:
-        translation = translator.translate(english_text, "English", lang)
-        results.append({
-            'src_lang': 'English',
-            'tgt_lang': lang,
-            'source': english_text,
-            'translation': translation
-        })
-    
-    # Example 3: Hindi to other languages
-    # hindi_text = "नमस्ते, आप कैसे हैं?"
-    # for lang in ["English", "Tamil", "Bengali"]:
-    #     translation = translator.translate(hindi_text, "Hindi", lang)
+    # english_text = "Born into a wealthy family in Pretoria, South Africa, Musk emigrated in 1989 to Canada; he has Canadian citizenship since his mother was born there. He received bachelor's degrees in 1997 from the University of Pennsylvania before moving to California to pursue business ventures. In 1995, Musk co-founded the software company Zip2. Following its sale in 1999, he co-founded X.com, an online payment company that later merged to form PayPal, which was acquired by eBay in 2002. Musk also became an American citizen in 2002."
+    # for lang in ["Tamil", "Bengali", "Telugu", "Gujarati", "Kannada", "Malayalam"]:
+    #     translation = translator.translate(english_text, "English", lang)
     #     results.append({
-    #         'src_lang': 'Hindi',
+    #         'src_lang': 'English',
     #         'tgt_lang': lang,
-    #         'source': hindi_text,
+    #         'source': english_text,
     #         'translation': translation
     #     })
+    
+    #Example 3: Hindi to other languages
+    hindi_text = "नमस्ते, आप कैसे हैं?"
+    for lang in ["English", "Tamil", "Bengali", "Telugu"]:
+        translation = translator.translate(hindi_text, "Hindi", lang)
+        results.append({
+            'src_lang': 'Hindi',
+            'tgt_lang': lang,
+            'source': hindi_text,
+            'translation': translation
+        })
     
     # Save to HTML
     save_to_html(results, "translations.html")
