@@ -4,6 +4,13 @@ from pyannote.audio.pipelines.utils.hook import ProgressHook
 import subprocess
 import os
 import argparse
+from importlib import import_module
+from pathlib import Path
+
+try:
+  import_module("dotenv").load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+except ImportError:
+  pass
 
 from ffmpeg_util import extract_audio
 
@@ -65,8 +72,7 @@ if __name__ == "__main__":
     # parser.add_argument("--token", help="Hugging Face token (optional; otherwise read from env vars)")
     # args = parser.parse_args()
 
-    token = os.environ.get("HUGGINGFACE_ACCESS_TOKEN")
-    token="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"
+    token = os.environ.get("HUGGINGFACE_ACCESS_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
     if not token:
         raise SystemExit("Missing Hugging Face token. Provide --token or set HUGGINGFACE_ACCESS_TOKEN env var.")
 
