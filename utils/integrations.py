@@ -9,21 +9,50 @@ import mimetypes
 import os
 import shutil
 import tomllib
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Iterator
 
-import obs_sdk
-from obs_sdk import (
-    init_observability,
-    get_tracer as obs_get_tracer,
-    flush_telemetry as obs_flush_telemetry,
-    enable_instrumentation,
-    disable_instrumentation,
-    suppress_instrumentation,
-    get_active_instrumentations,
-)
+try:
+    from obs_sdk import (
+        init_observability,
+        get_tracer as obs_get_tracer,
+        flush_telemetry as obs_flush_telemetry,
+        enable_instrumentation,
+        disable_instrumentation,
+        suppress_instrumentation,
+        get_active_instrumentations,
+    )
+    _OBS_SDK_AVAILABLE = True
+except ImportError:
+    _OBS_SDK_AVAILABLE = False
+
+    class _NoOpTracer:
+        def start_as_current_span(self, *args: Any, **kwargs: Any) -> Any:
+            return nullcontext(None)
+
+    def init_observability(*args: Any, **kwargs: Any) -> None:
+        return None
+
+    def obs_get_tracer(name: str = "obs-sdk") -> _NoOpTracer:
+        return _NoOpTracer()
+
+    def obs_flush_telemetry(*args: Any, **kwargs: Any) -> bool:
+        return True
+
+    def enable_instrumentation(name: str, **kwargs: Any) -> bool:
+        return False
+
+    def disable_instrumentation(name: str, **kwargs: Any) -> bool:
+        return False
+
+    @contextmanager
+    def suppress_instrumentation(*names: str) -> Iterator[None]:
+        yield
+
+    def get_active_instrumentations() -> list[str]:
+        return []
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +116,10 @@ def _ensure_observability_initialized() -> None:
     if _observability_initialized:
         return
     _observability_initialized = True
+
+    if not _OBS_SDK_AVAILABLE:
+        logger.info("obs_sdk is not installed; OpenTelemetry observability is disabled")
+        return
 
     if not _as_bool(_obs_config.get("enabled", True)):
         init_observability(config={"enabled": False})

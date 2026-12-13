@@ -12,6 +12,19 @@ authors = [
 readme = "Readme.md"
 requires-python = ">=3.14"
 
+[project.optional-dependencies]
+integrations = [
+    "obs-sdk>=0.1.0",
+    "langfuse>=4.0,<5.0",
+    "minio>=7.2,<8.0",
+    "python-dotenv>=1.0,<2.0",
+    "prefect>=3.0",
+    "valkey>=6.0.0",
+    "google-api-python-client>=2.100.0",
+    "google-auth-oauthlib>=1.0.0",
+    "google-auth-httplib2>=0.2.0",
+]
+
 [tool.setuptools]
 packages = ["utils"]
 

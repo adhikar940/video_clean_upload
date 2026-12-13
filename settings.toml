@@ -1,0 +1,22 @@
+[storage]
+# MinIO is used when configured and reachable; otherwise artifacts remain under output/.
+backend = "minio"
+endpoint = "localhost:9002"
+bucket = "video-clean-upload"
+prefix = ""
+secure = false
+remove_local_after_upload = true
+
+[observability]
+enabled = true
+environment = "development"
+service_name = "video-clean-upload"
+# Auto instrument common outbound HTTP clients. urllib3 covers the MinIO Python SDK.
+auto_instrumentations = ["urllib3", "requests", "httpx"]
+# An explicit OTLP/HTTP traces endpoint overrides the default Langfuse OTLP URL.
+# Set this and OTEL_EXPORTER_OTLP_TRACES_HEADERS in .env for Phoenix/another collector.
+otlp_traces_endpoint = ""
+
+[prompts]
+# Managed prompt names/versions live in Langfuse; do not put prompt text here.
+label = "production"

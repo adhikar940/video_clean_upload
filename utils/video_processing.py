@@ -4,7 +4,7 @@ import csv
 import cv2
 from datetime import datetime
 from utils.ocrprocessing import OCRProcessing
-from utils.translate_lang import is_english_text
+from utils.lang_translate import is_english_text
 
 
 class VideoProcessing:

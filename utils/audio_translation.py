@@ -97,7 +97,7 @@ LANGUAGE_REGISTRY = {
     "te": {
         "name": "Telugu",
         "nllb": "tel_Telu",
-        "edge_voice": "te-IN-ShrutisNeural",
+        "edge_voice": "te-IN-ShrutiNeural",
         "xtts": "hi",
     },
     "ta": {
@@ -256,106 +256,45 @@ class AudioTranslation:
         os.makedirs(self.output_base_dir, exist_ok=True)
         self._whisper_model = None
         self._offline_translator = None
+        self._offline_translator_unavailable = False
+        self._warned_translation_backends: set[str] = set()
 
     def transcribe(self, audio_wav: str) -> Tuple[List[Dict], str]:
         """
-        Transcribe speech into timed segments using whisper / faster-whisper.
+        Transcribe speech into timed segments using ``utils.voice_to_text`` classes.
         Returns: (segments, detected_language)
         """
+        from utils.ffmpeg_util import run_async
+        from utils.voice_to_text import FasterWhisperASR, OpenAIWhisperASR
+
         logger.info(f"🎤 Transcribing audio: {audio_wav}")
 
-        # Attempt 1: Try faster-whisper
+        # Attempt 1: FasterWhisperASR (recommended)
         try:
-            from faster_whisper import WhisperModel
-            logger.info("Using faster-whisper engine...")
-            
-            # Try GPU first, automatically fall back to CPU if libcublas/CUDA fails
-            devices_to_try = ["cuda", "cpu"]
-            for device in devices_to_try:
-                try:
-                    logger.info(f"Attempting faster-whisper on device='{device}'...")
-                    compute_type = "float16" if device == "cuda" else "int8"
-                    model = WhisperModel("small", device=device, compute_type=compute_type)
-                    segments_gen, info = model.transcribe(audio_wav, beam_size=5)
-                    detected_lang = info.language
-                    segments = []
-                    for seg in segments_gen:
-                        text = seg.text.strip()
-                        if text:
-                            segments.append({
-                                "start": seg.start,
-                                "end": seg.end,
-                                "text": text
-                            })
-                    logger.info(f"Transcribed {len(segments)} segments on {device.upper()}. Detected source language: {detected_lang}")
-                    return segments, detected_lang
-                except (RuntimeError, Exception) as dev_err:
-                    logger.warning(f"faster-whisper on {device} failed: {dev_err}")
-                    if device == "cuda":
-                        logger.info("Falling back to CPU mode (int8)...")
-                        continue
-                    else:
-                        raise dev_err
+            if self._whisper_model is None or not isinstance(self._whisper_model, FasterWhisperASR):
+                self._whisper_model = FasterWhisperASR(model_size="small")
+            return run_async(self._whisper_model.transcribe(audio_wav, beam_size=5))
         except ImportError:
             pass
         except Exception as e:
             logger.warning(f"faster-whisper engine could not complete: {e}")
 
-        # Attempt 2: Try openai-whisper
+        # Attempt 2: OpenAIWhisperASR fallback
         try:
-            import whisper
-            logger.info("Using openai-whisper engine...")
-            for device in ["cuda", "cpu"]:
-                try:
-                    model = whisper.load_model("small", device=device)
-                    res = model.transcribe(audio_wav)
-                    detected_lang = res.get("language", "hi")
-                    segments = []
-                    for seg in res.get("segments", []):
-                        text = seg.get("text", "").strip()
-                        if text:
-                            segments.append({
-                                "start": seg.get("start", 0.0),
-                                "end": seg.get("end", 0.0),
-                                "text": text
-                            })
-                    logger.info(f"Transcribed {len(segments)} segments on {device.upper()}. Detected source language: {detected_lang}")
-                    return segments, detected_lang
-                except Exception as dev_err:
-                    logger.warning(f"openai-whisper on {device} failed: {dev_err}")
-                    if device == "cuda":
-                        continue
-                    else:
-                        raise dev_err
+            asr = OpenAIWhisperASR(model_size="small")
+            return run_async(asr.transcribe(audio_wav))
         except ImportError:
             pass
         except Exception as e:
             logger.warning(f"openai-whisper engine could not complete: {e}")
 
-        # Attempt 3: Fallback using existing utils/whisper_util.py if available
-        try:
-            from utils.whisper_util import _load_whisper_model
-            model_info = _load_whisper_model("small")
-            # If load succeeds, transcribe
-            backend = model_info["backend"]
-            m = model_info["model"]
-            if backend == "faster_whisper":
-                seg_iter, info = m.transcribe(audio_wav)
-                return [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in seg_iter], info.language
-            else:
-                res = m.transcribe(audio_wav)
-                return [{"start": s["start"], "end": s["end"], "text": s["text"].strip()} for s in res.get("segments", [])], res.get("language", "hi")
-        except Exception as e:
-            logger.warning(f"Whisper fallback also unavailable: {e}")
-
         logger.warning("No Whisper package found. Please install: pip install faster-whisper OR openai-whisper")
-        # Return fallback placeholder segment so pipeline doesn't break
         dur = get_media_duration(audio_wav)
         return [{"start": 0.0, "end": dur, "text": "Speech content"}], "hi"
 
     def translate_text(self, text: str, src_lang: str, tgt_lang: str) -> str:
         """
-        Translate text from src_lang to tgt_lang using offline NLLB-200 or free translation engines.
+        Translate text from src_lang to tgt_lang using ``utils.lang_translate`` classes.
         """
         if not text or not text.strip():
             return ""
@@ -366,37 +305,46 @@ class AudioTranslation:
         if src_code == tgt_code:
             return text
 
-        # Method 1: Try existing OfflineTranslator from utils.translate_lang
-        try:
-            from utils.translate_lang import OfflineTranslator, INDIAN_LANGUAGES
-            src_name = LANGUAGE_REGISTRY.get(src_code, {}).get("name")
-            tgt_name = LANGUAGE_REGISTRY.get(tgt_code, {}).get("name")
-            if src_name in INDIAN_LANGUAGES and tgt_name in INDIAN_LANGUAGES:
-                if self._offline_translator is None:
-                    self._offline_translator = OfflineTranslator()
-                return self._offline_translator.translate(text, src_name, tgt_name)
-        except Exception as e:
-            logger.debug(f"OfflineTranslator not ready, falling back: {e}")
+        from utils.ffmpeg_util import run_async
+        from utils.lang_translate import (
+            GoogleWebTranslator,
+            GoogletransTranslator,
+            INDIAN_LANGUAGES,
+            NLLBTranslator,
+        )
 
-        # Method 2: Try deep-translator (100% free Google Translate web scraper, no key needed)
+        # Method 1: Offline NLLBTranslator
+        if not self._offline_translator_unavailable:
+            try:
+                src_name = LANGUAGE_REGISTRY.get(src_code, {}).get("name")
+                tgt_name = LANGUAGE_REGISTRY.get(tgt_code, {}).get("name")
+                if src_name in INDIAN_LANGUAGES and tgt_name in INDIAN_LANGUAGES:
+                    if self._offline_translator is None:
+                        self._offline_translator = NLLBTranslator()
+                    return run_async(self._offline_translator.translate(text, src_name, tgt_name))
+            except Exception as e:
+                self._offline_translator_unavailable = True
+                if "nllb" not in self._warned_translation_backends:
+                    self._warned_translation_backends.add("nllb")
+                    logger.warning(f"NLLBTranslator unavailable ({e}); falling back to online translation.")
+
+        # Method 2: GoogleWebTranslator (deep-translator)
         try:
-            from deep_translator import GoogleTranslator
-            translated = GoogleTranslator(source=src_code, target=tgt_code).translate(text)
-            if translated:
-                return translated
+            return run_async(GoogleWebTranslator().translate(text, src_code, tgt_code))
         except ImportError:
             pass
         except Exception as e:
-            logger.debug(f"deep-translator error: {e}")
+            if "deep_translator" not in self._warned_translation_backends:
+                self._warned_translation_backends.add("deep_translator")
+                logger.warning(f"deep-translator failed for {src_code}->{tgt_code}: {e}")
 
-        # Method 3: Try googletrans
+        # Method 3: GoogletransTranslator
         try:
-            translator = import_module("googletrans").Translator()
-            res = translator.translate(text, src=src_code, dest=tgt_code)
-            if res and res.text:
-                return res.text
-        except Exception:
-            pass
+            return run_async(GoogletransTranslator().translate(text, src_code, tgt_code))
+        except Exception as e:
+            if "googletrans" not in self._warned_translation_backends:
+                self._warned_translation_backends.add("googletrans")
+                logger.debug(f"googletrans fallback failed: {e}")
 
         return text
 
@@ -415,6 +363,22 @@ class AudioTranslation:
         os.makedirs(os.path.dirname(os.path.abspath(output_wav)), exist_ok=True)
         tgt_code = normalize_language(target_lang) or "en"
 
+        if not text or not text.strip():
+            logger.warning("Empty text for '%s'; generating 1s silence instead of TTS.", target_lang)
+            subprocess.run(
+                [
+                    "ffmpeg", "-y",
+                    "-f", "lavfi",
+                    "-i", "anullsrc=channel_layout=mono:sample_rate=22050",
+                    "-t", "1",
+                    output_wav,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+            return output_wav
+
         # Check if edge_tts or TTS is installed before delegating to IndianVoiceTTS
         can_use_edge = False
         try:
@@ -432,36 +396,38 @@ class AudioTranslation:
 
         if (use_cloning and can_use_xtts) or can_use_edge:
             try:
-                from utils.voice_util1 import IndianVoiceTTS
+                from utils.ffmpeg_util import run_async
+                from utils.text_to_voice import IndianVoiceTTS
                 tts_engine = IndianVoiceTTS()
                 if use_cloning and voice_sample and os.path.exists(voice_sample) and can_use_xtts:
                     logger.info(f"🎙 Generating cloned speech ({tgt_code}) using reference: {voice_sample}")
-                    return tts_engine.speak(text=text, voice_sample=voice_sample, language=tgt_code, output=output_wav)
+                    return run_async(tts_engine.speak(text=text, voice_sample=voice_sample, language=tgt_code, output=output_wav))
                 elif can_use_edge:
                     logger.info(f"🔊 Generating neural speech ({tgt_code}) via Edge-TTS")
-                    return tts_engine.speak(text=text, voice_sample=None, language=tgt_code, output=output_wav)
+                    return run_async(tts_engine.speak(text=text, voice_sample=None, language=tgt_code, output=output_wav))
             except Exception as e:
-                logger.debug(f"IndianVoiceTTS invocation failed: {e}")
+                logger.warning(f"IndianVoiceTTS failed for '{tgt_code}': {e}")
 
         # Fallback Direct Edge-TTS
         try:
             import edge_tts
-            import asyncio
+            from utils.ffmpeg_util import run_async
             voice = LANGUAGE_REGISTRY.get(tgt_code, {}).get("edge_voice", "en-IN-NeerjaNeural")
 
             async def _run():
                 comm = edge_tts.Communicate(text, voice)
                 await comm.save(output_wav)
 
-            asyncio.run(_run())
+            run_async(_run())
             return output_wav
         except Exception as e:
-            logger.debug(f"Direct edge-tts failed: {e}")
+            logger.warning(f"Direct edge-tts failed for '{tgt_code}': {e}")
 
-        # Fallback using FFmpeg audio generator (ensures pipeline completes if TTS packages are not yet installed)
+        # Fallback using FFmpeg audio generator (ensures pipeline completes if TTS packages/network fail)
         logger.warning(
-            f"⚠️  No neural TTS engine currently installed for '{target_lang}'. "
-            f"Generating fallback audio. For natural voices, install: pip install edge-tts OR pip install coqui-tts"
+            f"⚠️  TTS synthesis unavailable for '{target_lang}' "
+            f"(note: Edge-TTS requires translated target-language text and internet access). "
+            f"Generating fallback audio."
         )
         cmd = [
             "ffmpeg", "-y",

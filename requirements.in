@@ -17,4 +17,3 @@ rapidocr_onnxruntime ### for OCR text extraction (compatible with Python 3.13+/3
 # paddlepaddle     ### for OCR - Known compatibility issue with Python 3.13+. Try Python 3.12 or downgrade to an older version
 # paddleocr        ### for OCR text extraction - Known compatibility issue with Python 3.13+. Try Python 3.12 or downgrade to an older version
 langdetect       ### for language detection 
-deep-translator  ### for translation

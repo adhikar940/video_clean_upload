@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 from utils.ocrprocessing import OCRProcessing
-from utils.translate_lang import is_english_text
+from utils.lang_translate import is_english_text
 from utils.integrations import observe, set_span_output, upload_file_to_minio
 
 logger = logging.getLogger(__name__)
